@@ -10,6 +10,22 @@ export type MalaSize = 27 | 108;
 
 export type MeruBehavior = 'continue' | 'pause';
 
+export type TraditionType = 'smartha' | 'vaishnava';
+
+export interface SankalpamProfile {
+  tradition: TraditionType;
+  gotra: string;
+  name: string;
+  includeFamily: boolean;
+}
+
+export const DEFAULT_SANKALPAM_PROFILE: SankalpamProfile = {
+  tradition: 'smartha',
+  gotra: '',
+  name: '',
+  includeFamily: true,
+};
+
 export type MantraScript = 'sanskrit' | 'telugu' | 'english';
 
 export type MantraCategory = 'mantra' | 'ashtothram';
@@ -111,3 +127,4 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 
 export const JAPA_SUGGESTED_TARGETS = [11, 27, 54, 108, 1008] as const;
 export const DEFAULT_JAPA_TARGET = 108;
+export const PRADAKSHINA_SUGGESTED_TARGETS = [3, 5, 11, 21, 108] as const;

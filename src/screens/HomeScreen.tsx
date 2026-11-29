@@ -306,7 +306,7 @@ export function HomeScreen({ navigation }: Props) {
           <Text style={styles.todayTitle}>{t.home.todaySadhana}</Text>
           <Text style={styles.todaySubtitle} numberOfLines={1}>
             {stats.todaySessions > 0
-              ? `${stats.todayCount} total repetitions · ${stats.todaySessions} ${
+              ? `${stats.todayCount} ${t.home.totalRepetitions} · ${stats.todaySessions} ${
                   stats.todaySessions === 1
                     ? t.common.session
                     : t.common.sessions

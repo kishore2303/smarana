@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -6,10 +6,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AshtothramContent } from './AshtothramModal';
 import { FontSizeControl, ReadingFontSize } from './FontSizeControl';
 import { TabIcon } from './TabIcon';
 import { TopLanguageToggle } from './TopLanguageToggle';
@@ -20,16 +22,27 @@ import {
 } from '../data/nityaPoojaSteps';
 import { ALL_ASHTOTHRAMS } from '../data/ashtothrams';
 import { getDeityImage } from '../data/deityImages';
+import { getSankalpamProfile, saveSankalpamProfile } from '../db/database';
 import { generateSankalpa, getPanchanga } from '../engine/panchangamEngine';
 import { useLanguage } from '../i18n/LanguageContext';
 import { colors } from '../theme/colors';
+import {
+  DEFAULT_SANKALPAM_PROFILE,
+  type MantraEntry,
+  type SankalpamProfile,
+} from '../types/practice';
 
 interface NityaPoojaModalProps {
   visible: boolean;
   onClose: () => void;
+  onOpenArchana?: (ashtothram: MantraEntry) => void;
 }
 
-export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
+export function NityaPoojaModal({
+  visible,
+  onClose,
+  onOpenArchana,
+}: NityaPoojaModalProps) {
   const insets = useSafeAreaInsets();
   const { language, t } = useLanguage();
   const isTelugu = language === 'te';
@@ -44,8 +57,39 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
   const [selectedDeityId, setSelectedDeityId] = useState('builtin-ashtothram-ganesha');
   const [showDeityPicker, setShowDeityPicker] = useState(false);
 
+  // Seamless full Ashtottaram page toggle & preserved reading bookmark
+  const [isViewingFullAshtothram, setIsViewingFullAshtothram] = useState(false);
+  const [ashtothramBookmark, setAshtothramBookmark] = useState<number | null>(null);
+
   // Font scaling for reading from a distance
   const [readingFontSize, setReadingFontSize] = useState<ReadingFontSize>('large');
+
+  // Personalized Sankalpam profile (shared with PanchangamModal in SQLite)
+  const [sankalpamProfile, setSankalpamProfile] = useState<SankalpamProfile>(
+    DEFAULT_SANKALPAM_PROFILE
+  );
+  const [isEditingSankalpam, setIsEditingSankalpam] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    try {
+      setSankalpamProfile(getSankalpamProfile());
+    } catch {
+      // Fallback to default if DB unavailable
+    }
+  }, [visible]);
+
+  const updateSankalpamProfile = (patch: Partial<SankalpamProfile>) => {
+    setSankalpamProfile((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        saveSankalpamProfile(next);
+      } catch {
+        // Ignore if DB unavailable
+      }
+      return next;
+    });
+  };
 
   // Whether user reached completion screen
   const [isCompleted, setIsCompleted] = useState(false);
@@ -70,14 +114,23 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
 
   // Selected Ashtottaram object
   const activeAshtothram = useMemo(() => {
-    return ALL_ASHTOTHRAMS.find((a) => a.id === selectedDeityId) || ALL_ASHTOTHRAMS[0];
+    return (
+      (ALL_ASHTOTHRAMS.find((a) => a.id === selectedDeityId) ||
+        ALL_ASHTOTHRAMS[0]) as MantraEntry
+    );
   }, [selectedDeityId]);
 
-  // Today's Panchangam & Sankalpam for step 4
+  // Today's Panchangam & Personalized Sankalpam for step 4
   const todaySankalpam = useMemo(() => {
     const panchanga = getPanchanga(new Date());
-    return generateSankalpa(panchanga, { type: 'pooja', tradition: 'smartha' });
-  }, []);
+    return generateSankalpa(panchanga, {
+      type: 'pooja',
+      tradition: sankalpamProfile.tradition,
+      gotra: sankalpamProfile.gotra,
+      name: sankalpamProfile.name,
+      includeFamily: sankalpamProfile.includeFamily,
+    });
+  }, [sankalpamProfile]);
 
   // Handlers
   const handleNextStep = () => {
@@ -100,9 +153,17 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
     setMode(newMode);
     setStepIndex(0);
     setIsCompleted(false);
+    setIsViewingFullAshtothram(false);
+  };
+
+  const handleOpenFullAshtothram = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setIsViewingFullAshtothram(true);
   };
 
   const handleCloseModal = () => {
+    setIsViewingFullAshtothram(false);
+    setAshtothramBookmark(null);
     setIsCompleted(false);
     setStepIndex(0);
     onClose();
@@ -113,8 +174,39 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleCloseModal}
+      onRequestClose={() => {
+        if (isViewingFullAshtothram) {
+          setIsViewingFullAshtothram(false);
+        } else {
+          handleCloseModal();
+        }
+      }}
     >
+      {isViewingFullAshtothram ? (
+        <AshtothramContent
+          initialDeity={activeAshtothram}
+          initialBookmarkedNama={ashtothramBookmark}
+          onBookmarkChange={setAshtothramBookmark}
+          onClose={() => setIsViewingFullAshtothram(false)}
+          onSelectAshtothram={(deity) => {
+            setIsViewingFullAshtothram(false);
+            if (onOpenArchana) {
+              onOpenArchana(deity);
+            } else {
+              onClose();
+            }
+          }}
+          poojaResumeMode
+          poojaStepLabel={`${t.nityaPooja.stepCount} ${stepIndex + 1} / ${steps.length}`}
+          onResumePooja={(activeDeityId) => {
+            if (activeDeityId) {
+              setSelectedDeityId(activeDeityId);
+            }
+            Haptics.selectionAsync().catch(() => {});
+            setIsViewingFullAshtothram(false);
+          }}
+        />
+      ) : (
       <View
         style={[
           styles.container,
@@ -240,7 +332,9 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
                 </View>
                 {mode === 'laghu' ? (
                   <View style={styles.laghuTag}>
-                    <Text style={styles.laghuTagText}>5 Mins</Text>
+                    <Text style={styles.laghuTagText}>
+                      {t.nityaPooja.laghuDuration}
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -287,9 +381,92 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
                 {/* Special Case: Dynamic Daily Sankalpam */}
                 {currentStep.specialType === 'sankalpam' ? (
                   <View style={styles.specialSankalpaBox}>
-                    <Text style={styles.sankalpaDateTag}>
-                      📅 {todaySankalpam.tokens.samvatsara} · {todaySankalpam.tokens.masa} · {todaySankalpam.tokens.tithi}
-                    </Text>
+                    <View style={styles.sankalpaTopRow}>
+                      <Text style={styles.sankalpaDateTag} numberOfLines={1}>
+                        📅 {todaySankalpam.tokens.samvatsara} · {todaySankalpam.tokens.masa} · {todaySankalpam.tokens.tithi}
+                      </Text>
+                      <Pressable
+                        style={styles.personalizeToggleBtn}
+                        onPress={() => setIsEditingSankalpam((prev) => !prev)}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.personalizeToggleText}>
+                          {isEditingSankalpam
+                            ? `✓ ${t.common.confirm}`
+                            : `✎ ${t.nityaPooja.personalizeSankalpam}`}
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    {isEditingSankalpam ? (
+                      <View style={styles.sankalpaEditBox}>
+                        <View style={styles.traditionPillRow}>
+                          <Pressable
+                            style={[
+                              styles.traditionPill,
+                              sankalpamProfile.tradition === 'smartha' &&
+                                styles.traditionPillActive,
+                            ]}
+                            onPress={() =>
+                              updateSankalpamProfile({ tradition: 'smartha' })
+                            }
+                          >
+                            <Text
+                              style={[
+                                styles.traditionPillText,
+                                sankalpamProfile.tradition === 'smartha' &&
+                                  styles.traditionPillTextActive,
+                              ]}
+                            >
+                              {t.panchangam.smartha}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            style={[
+                              styles.traditionPill,
+                              sankalpamProfile.tradition === 'vaishnava' &&
+                                styles.traditionPillActive,
+                            ]}
+                            onPress={() =>
+                              updateSankalpamProfile({ tradition: 'vaishnava' })
+                            }
+                          >
+                            <Text
+                              style={[
+                                styles.traditionPillText,
+                                sankalpamProfile.tradition === 'vaishnava' &&
+                                  styles.traditionPillTextActive,
+                              ]}
+                            >
+                              {t.panchangam.vaishnava}
+                            </Text>
+                          </Pressable>
+                        </View>
+
+                        <TextInput
+                          style={styles.sankalpaInput}
+                          value={sankalpamProfile.gotra}
+                          onChangeText={(gotra) =>
+                            updateSankalpamProfile({ gotra })
+                          }
+                          placeholder={t.panchangam.gotramLabel}
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="words"
+                        />
+                        <TextInput
+                          style={styles.sankalpaInput}
+                          value={sankalpamProfile.name}
+                          onChangeText={(name) =>
+                            updateSankalpamProfile({ name })
+                          }
+                          placeholder={t.panchangam.nameLabel}
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="words"
+                        />
+                      </View>
+                    ) : null}
+
                     <Text
                       style={[
                         styles.mantraCardText,
@@ -324,7 +501,10 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
                             : activeAshtothram.deity || activeAshtothram.name}
                         </Text>
                         <Text style={styles.deityCountTag}>
-                          108 {t.nityaPooja.ashtothramNamesCount}
+                          {t.nityaPooja.ashtothramNamesCount}
+                          {ashtothramBookmark
+                            ? ` · ${t.ashtothram.currentNama} ${ashtothramBookmark}/108`
+                            : ''}
                         </Text>
                       </View>
                       <Pressable
@@ -338,6 +518,23 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
                         </Text>
                       </Pressable>
                     </View>
+
+                    {/* Primary CTA: Open Full 108 Names Ashtottaram Page */}
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.openAshtothramBtn,
+                        pressed && styles.openAshtothramBtnPressed,
+                      ]}
+                      onPress={handleOpenFullAshtothram}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.nityaPooja.openFullAshtothram}
+                    >
+                      <TabIcon name="Ashtothram" color={colors.textOnGold} size={16} />
+                      <Text style={styles.openAshtothramBtnText}>
+                        {t.nityaPooja.openFullAshtothram}
+                      </Text>
+                      <Text style={styles.openAshtothramArrow}>→</Text>
+                    </Pressable>
 
                     {/* Pre-invocation sloka */}
                     <Text
@@ -363,9 +560,19 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
                           </Text>
                         </View>
                       ))}
-                      <Text style={styles.moreNamesHint}>
-                        ... మరియు మిగిలిన 108 నామాలు (And all 108 names) ...
-                      </Text>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.openAshtothramFooterBtn,
+                          pressed && styles.openAshtothramFooterBtnPressed,
+                        ]}
+                        onPress={handleOpenFullAshtothram}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.nityaPooja.openFullAshtothram}
+                      >
+                        <Text style={styles.openAshtothramFooterText}>
+                          📖 {t.nityaPooja.openFullAshtothram} →
+                        </Text>
+                      </Pressable>
                     </View>
                   </View>
                 ) : (
@@ -477,6 +684,7 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
                       ]}
                       onPress={() => {
                         setSelectedDeityId(deity.id);
+                        setAshtothramBookmark(null);
                         setShowDeityPicker(false);
                       }}
                     >
@@ -512,6 +720,7 @@ export function NityaPoojaModal({ visible, onClose }: NityaPoojaModalProps) {
           </View>
         </Modal>
       </View>
+      )}
     </Modal>
   );
 }
@@ -718,10 +927,74 @@ const styles = StyleSheet.create({
   specialSankalpaBox: {
     gap: 8,
   },
+  sankalpaTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   sankalpaDateTag: {
+    flex: 1,
     color: colors.goldSoft,
     fontSize: 11,
     fontWeight: '700',
+  },
+  personalizeToggleBtn: {
+    backgroundColor: colors.surface,
+    borderColor: colors.gold,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  personalizeToggleText: {
+    color: colors.goldSoft,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  sankalpaEditBox: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    gap: 8,
+  },
+  traditionPillRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  traditionPill: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    backgroundColor: colors.surfaceAlt,
+  },
+  traditionPillActive: {
+    borderColor: colors.gold,
+    backgroundColor: colors.earth,
+  },
+  traditionPillText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  traditionPillTextActive: {
+    color: colors.goldSoft,
+    fontWeight: '700',
+  },
+  sankalpaInput: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: colors.textPrimary,
+    fontSize: 13,
   },
 
   /* Special Ashtothra Box */
@@ -797,12 +1070,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  moreNamesHint: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontStyle: 'italic',
+  openAshtothramBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.gold,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 10,
+  },
+  openAshtothramBtnPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.99 }],
+  },
+  openAshtothramBtnText: {
+    flex: 1,
+    color: colors.textOnGold,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  openAshtothramArrow: {
+    color: colors.textOnGold,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  openAshtothramFooterBtn: {
+    marginTop: 8,
+    backgroundColor: colors.earth,
+    borderColor: colors.gold,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  openAshtothramFooterBtnPressed: {
+    opacity: 0.85,
+  },
+  openAshtothramFooterText: {
+    color: colors.goldSoft,
+    fontSize: 12,
+    fontWeight: '700',
     textAlign: 'center',
-    marginTop: 4,
   },
 
   /* Tier 3: Meaning Card */

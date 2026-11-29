@@ -30,6 +30,7 @@ export interface TranslationStrings {
     japaDesc: string;
     todaySadhana: string;
     noSadhanaToday: string;
+    totalRepetitions: string;
     startPractice: string;
     japaSubtitle: string;
     pradakshinaSubtitle: string;
@@ -41,6 +42,13 @@ export interface TranslationStrings {
     templeLabel: string;
     templePlaceholder: string;
     targetLabel: string;
+    suggestedLabel: string;
+    quickLocations: {
+      sanctum: string;
+      tulasi: string;
+      navagraha: string;
+      home: string;
+    };
     startButton: string;
     errorTemple: string;
     errorTarget: string;
@@ -57,6 +65,9 @@ export interface TranslationStrings {
     stepsCount: string;
     recalibrate: string;
     minStepsWarning: string;
+    markRoundDone: string;
+    pacedEstimateReady: string;
+    roundOneBadge: string;
   };
   japa: {
     eyebrow: string;
@@ -97,6 +108,9 @@ export interface TranslationStrings {
     tapHintScreen: string;
     tapHintBackTap: string;
     tapHintPaused: string;
+    tapHintDimMode: string;
+    tapHintPradakshina: string;
+    tapHintPradakshinaPaced: string;
     undo: string;
     pause: string;
     resume: string;
@@ -229,6 +243,11 @@ export interface TranslationStrings {
     selectDeityPrompt: string;
     ashtothramNamesCount: string;
     changeDeity: string;
+    openFullAshtothram: string;
+    resumePooja: string;
+    resumePoojaBanner: string;
+    laghuDuration: string;
+    personalizeSankalpam: string;
   };
   ashtothram: {
     badge: string;
@@ -249,6 +268,8 @@ export interface TranslationStrings {
     fontSizeLarge: string;
     fontSizeXLarge: string;
     tapToHighlight: string;
+    autoPaceStart: string;
+    autoPacePause: string;
   };
   panchangam: {
     title: string;
@@ -354,6 +375,7 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
         'Count down from 108 or custom targets (11, 27, 54, 1008) with calm haptics.',
       todaySadhana: "Today's Sadhana",
       noSadhanaToday: "Ready to begin today's practice",
+      totalRepetitions: 'total repetitions',
       startPractice: 'Start',
       japaSubtitle: 'Mala Counter · 108 Beads',
       pradakshinaSubtitle: 'Temple Circumambulation',
@@ -361,26 +383,36 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
     pradakshina: {
       eyebrow: 'TEMPLE CIRCUMAMBULATION',
       title: 'New Pradakshina',
-      subtitle: 'Enter the temple name and your target number of rounds.',
-      templeLabel: 'Temple Name',
+      subtitle: 'Optionally pick a place or temple and choose your target rounds.',
+      templeLabel: 'Temple / Place (Optional)',
       templePlaceholder: 'e.g. Sri Venkateswara Temple',
       targetLabel: 'Target Pradakshinas',
+      suggestedLabel: 'Suggested Rounds',
+      quickLocations: {
+        sanctum: 'Sanctum',
+        tulasi: 'Tulasi Kota',
+        navagraha: 'Navagraha',
+        home: 'Home Altar',
+      },
       startButton: 'Start Pradakshina',
       errorTemple: 'Please enter the temple name.',
       errorTarget: 'Please enter a valid target of 1 or more.',
       fallbackLabel: 'Temple Pradakshina',
-      autoLoopTitle: 'Smart Auto-Loop',
-      autoLoopSubtitle: 'Walk 1st round to calibrate. Phone auto-counts remaining rounds in pocket.',
+      autoLoopTitle: 'Assisted Loop Pacer',
+      autoLoopSubtitle: 'Walk Round 1 to pace the shrine loop. App buzzes near round completion so you can tap at the deity.',
       manualMode: 'Manual Tap',
       autoLoopMode: 'Auto-Loop',
       startCalibration: '🚶‍♂️ Start Round 1 (Calibrate)',
       completeCalibration: '✅ Finish Round 1 · Set Loop',
       calibratingHint: 'Walk Round 1 around the shrine. Tap "Finish Round 1" when back at start.',
       calibratedBadge: 'Loop Calibrated',
-      pocketHint: 'Keep phone in pocket. Phone will vibrate on every completed round.',
+      pocketHint: 'App alerts near round completion · tap at deity.',
       stepsCount: 'steps',
       recalibrate: 'Re-calibrate',
       minStepsWarning: 'Please walk at least 10 steps before setting loop.',
+      markRoundDone: 'Mark Round Complete (At Deity)',
+      pacedEstimateReady: '✨ Estimated Round Reached · Tap when at Deity',
+      roundOneBadge: 'Round 1',
     },
     japa: {
       eyebrow: 'MANTRA REPETITION',
@@ -421,6 +453,9 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
       tapHintScreen: 'Tap anywhere here to count',
       tapHintBackTap: 'Tap screen or double-tap back',
       tapHintPaused: 'Paused — tap Resume below',
+      tapHintDimMode: 'Double-tap screen to count (Pocket-safe)',
+      tapHintPradakshina: 'Tap screen when facing the deity',
+      tapHintPradakshinaPaced: 'Estimated round reached · Tap when facing deity',
       undo: 'Undo',
       pause: 'Pause',
       resume: 'Resume',
@@ -575,6 +610,11 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
       selectDeityPrompt: 'Select Deity for Pushparchana',
       ashtothramNamesCount: '108 Divine Names',
       changeDeity: 'Change Deity',
+      openFullAshtothram: 'Open Full 108 Names (Ashtottaram)',
+      resumePooja: 'Resume Pooja',
+      resumePoojaBanner: 'Pooja in progress',
+      laghuDuration: '5 Mins',
+      personalizeSankalpam: 'Personalize',
     },
     ashtothram: {
       badge: '108 DIVINE NAMES',
@@ -597,6 +637,8 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
       fontSizeLarge: 'Large',
       fontSizeXLarge: 'Extra Large',
       tapToHighlight: 'Tap any name to bookmark chant',
+      autoPaceStart: 'Auto',
+      autoPacePause: 'Pause',
     },
     panchangam: {
       title: 'Telugu Panchangam',
@@ -701,6 +743,7 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
         '108 లేదా 11, 27, 54, 1008 లక్ష్యాలతో ప్రశాంతంగా జపం లెక్కించండి.',
       todaySadhana: 'ఈ రోజు సాధన',
       noSadhanaToday: 'నేటి సాధనను ప్రారంభించండి',
+      totalRepetitions: 'సార్లు',
       startPractice: 'ప్రారంభించు',
       japaSubtitle: 'మాల జపం · 108 నామాలు',
       pradakshinaSubtitle: 'ఆలయ ప్రదక్షిణలు',
@@ -708,26 +751,36 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
     pradakshina: {
       eyebrow: 'ఆలయ ప్రదక్షిణలు',
       title: 'కొత్త ప్రదక్షిణ',
-      subtitle: 'ఆలయ పేరు మరియు లక్ష్య ప్రదక్షిణల సంఖ్యను నమోదు చేయండి.',
-      templeLabel: 'ఆలయ పేరు',
+      subtitle: 'ఆలయం లేదా స్థలం ఎంచుకొని లక్ష్య ప్రదక్షిణల సంఖ్యను నమోదు చేయండి.',
+      templeLabel: 'ఆలయం / స్థలం (ఐచ్ఛికం)',
       templePlaceholder: 'ఉదా. శ్రీ వేంకటేశ్వర ఆలయం',
       targetLabel: 'లక్ష్య ప్రదక్షిణలు',
+      suggestedLabel: 'సూచించిన ప్రదక్షిణలు',
+      quickLocations: {
+        sanctum: 'గర్భగుడి',
+        tulasi: 'తులసి కోట',
+        navagraha: 'నవగ్రహాలు',
+        home: 'పూజా మందిరం',
+      },
       startButton: 'ప్రదక్షిణ ప్రారంభించు',
       errorTemple: 'దయచేసి ఆలయ పేరు నమోదు చేయండి.',
       errorTarget: 'దయచేసి 1 లేదా అంతకంటే ఎక్కువ సంఖ్యను నమోదు చేయండి.',
       fallbackLabel: 'ఆలయ ప్రదక్షిణ',
-      autoLoopTitle: 'స్మార్ట్ ఆటో-లూప్',
-      autoLoopSubtitle: 'మొదటి రౌండ్ పూర్తి చేసి లూప్ సెట్ చేయండి. మిగిలినవి జేబులో ఉంచినా యాప్ ఆటోమేటిక్‌గా లెక్కిస్తుంది.',
+      autoLoopTitle: 'అసిస్టెడ్ లూప్ పేసర్',
+      autoLoopSubtitle: '1వ రౌండ్ నడిచి లూప్ సెట్ చేయండి. ప్రతి రౌండ్ దూరం పూర్తికాగానే యాప్ హెచ్చరిస్తుంది, గర్భగుడి వద్ద ట్యాప్ చేయండి.',
       manualMode: 'సాధారణ ట్యాప్',
-      autoLoopMode: 'స్మార్ట్ ఆటో-లూప్',
+      autoLoopMode: 'అసిస్టెడ్ లూప్',
       startCalibration: '🚶‍♂️ మొదటి రౌండ్ ప్రారంభించు',
       completeCalibration: '✅ రౌండ్ 1 పూర్తయింది · లూప్ సెట్ చేయి',
       calibratingHint: 'గర్భగుడి చుట్టూ 1వ రౌండ్ నడవండి. ప్రారంభ స్థానానికి రాగానే "రౌండ్ 1 పూర్తయింది" నొక్కండి.',
       calibratedBadge: 'లూప్ నమోదైంది',
-      pocketHint: 'ఫోన్ జేబులో ఉంచుకోండి. ప్రతి రౌండ్ పూర్తికాగానే వైబ్రేషన్ వస్తుంది.',
+      pocketHint: 'రౌండ్ దూరం పూర్తికాగానే అలర్ట్ వస్తుంది · గర్భగుడి వద్ద ట్యాప్ చేయండి.',
       stepsCount: 'అడుగులు',
       recalibrate: 'మళ్లీ సెట్ చేయి',
       minStepsWarning: 'దయచేసి కనీసం 10 అడుగులు నడిచిన తర్వాత లూప్ సెట్ చేయండి.',
+      markRoundDone: 'రౌండ్ పూర్తిని నమోదు చేయి (గర్భగుడి వద్ద)',
+      pacedEstimateReady: '✨ అంచనా రౌండ్ పూర్తయింది · గర్భగుడి ఎదుట ట్యాప్ చేయండి',
+      roundOneBadge: 'రౌండ్ 1',
     },
     japa: {
       eyebrow: 'మంత్ర జపం',
@@ -768,6 +821,9 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
       tapHintScreen: 'లెక్కించడానికి ఇక్కడ ట్యాప్ చేయండి',
       tapHintBackTap: 'స్క్రీన్ ట్యాప్ లేదా ఫోన్ వెనుక డబుల్-ట్యాప్ చేయండి',
       tapHintPaused: 'విరామం — కొనసాగించడానికి Resume నొక్కండి',
+      tapHintDimMode: 'లెక్కింపు కోసం స్క్రీన్‌పై డబుల్-ట్యాప్ చేయండి (పాకెట్-సేఫ్)',
+      tapHintPradakshina: 'గర్భగుడి వద్దకు వచ్చినప్పుడు ట్యాప్ చేయండి',
+      tapHintPradakshinaPaced: 'అంచనా రౌండ్ పూర్తయింది · గర్భగుడి ఎదుట ట్యాప్ చేయండి',
       undo: 'వెనక్కి',
       pause: 'విరామం',
       resume: 'కొనసాగించు',
@@ -922,6 +978,11 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
       selectDeityPrompt: 'పుష్పార్చనకు ఇష్టదేవతను ఎంచుకోండి',
       ashtothramNamesCount: '108 దివ్య నామాలు',
       changeDeity: 'దేవతను మార్చు',
+      openFullAshtothram: 'పూర్తి 108 నామాలు (అష్టోత్తరం పేజీ)',
+      resumePooja: 'పూజను కొనసాగించు',
+      resumePoojaBanner: 'పూజ కొనసాగుతోంది',
+      laghuDuration: '5 ని॥',
+      personalizeSankalpam: 'వివరాలు మార్చు',
     },
     ashtothram: {
       badge: '108 దివ్య నామాలు',
@@ -944,6 +1005,8 @@ export const translations: Record<AppLanguage, TranslationStrings> = {
       fontSizeLarge: 'పెద్దది',
       fontSizeXLarge: 'మరింత పెద్దది',
       tapToHighlight: 'జప స్థానాన్ని గుర్తించడానికి నామంపై తాకండి',
+      autoPaceStart: 'ఆటో',
+      autoPacePause: 'ఆపు',
     },
     panchangam: {
       title: 'తెలుగు పంచాంగం',
