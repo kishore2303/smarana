@@ -878,7 +878,9 @@ export function CountdownCounter({
                   </Pressable>
                 </View>
                 <View style={styles.calibratingPill}>
-                  <Text style={styles.calibratingPillText}>Round 1</Text>
+                  <Text style={styles.calibratingPillText}>
+                    {t.pradakshina.roundOneBadge}
+                  </Text>
                 </View>
               </View>
               <Text style={styles.calibratingHintText}>

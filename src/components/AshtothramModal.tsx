@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -11,6 +11,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ALL_ASHTOTHRAMS } from '../data/ashtothrams';
 import { getDeityImage } from '../data/deityImages';
@@ -20,6 +22,19 @@ import { TopLanguageToggle } from './TopLanguageToggle';
 import { useLanguage } from '../i18n/LanguageContext';
 import { colors } from '../theme/colors';
 import type { AshtothramName, MantraEntry, MantraScript } from '../types/practice';
+
+export interface AshtothramContentProps {
+  initialDeity?: MantraEntry | null;
+  initialBookmarkedNama?: number | null;
+  onBookmarkChange?: (namaNum: number | null) => void;
+  onClose: () => void;
+  onSelectAshtothram: (ashtothram: MantraEntry) => void;
+  poojaResumeMode?: boolean;
+  poojaStepLabel?: string;
+  onResumePooja?: (activeDeityId?: string) => void;
+  preferredScript?: MantraScript;
+  onChangeScript?: (script: MantraScript) => void;
+}
 
 interface AshtothramModalProps {
   visible: boolean;
@@ -36,14 +51,57 @@ export function AshtothramModal({
   preferredScript,
   onChangeScript,
 }: AshtothramModalProps) {
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <AshtothramContent
+        onClose={onClose}
+        onSelectAshtothram={onSelectAshtothram}
+        preferredScript={preferredScript}
+        onChangeScript={onChangeScript}
+      />
+    </Modal>
+  );
+}
+
+export function AshtothramContent({
+  initialDeity,
+  initialBookmarkedNama = null,
+  onBookmarkChange,
+  onClose,
+  onSelectAshtothram,
+  poojaResumeMode = false,
+  poojaStepLabel,
+  onResumePooja,
+}: AshtothramContentProps) {
   const insets = useSafeAreaInsets();
   const { language, t } = useLanguage();
 
-  const [selectedDeity, setSelectedDeity] = useState<MantraEntry | null>(null);
+  const [selectedDeity, setSelectedDeity] = useState<MantraEntry | null>(
+    initialDeity ?? null
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [textSize, setTextSize] = useState<ReadingFontSize>('large');
-  const [bookmarkedNama, setBookmarkedNama] = useState<number | null>(null);
+  const [bookmarkedNama, setBookmarkedNama] = useState<number | null>(
+    initialBookmarkedNama
+  );
+  const [isAutoPacing, setIsAutoPacing] = useState(false);
+  const [autoPaceSeconds, setAutoPaceSeconds] = useState<2 | 3 | 4>(3);
+  const flatListRef = useRef<FlatList<AshtothramName>>(null);
+
+  useEffect(() => {
+    if (initialDeity) {
+      setSelectedDeity(initialDeity);
+      setSearchQuery('');
+      setIsSearchOpen(false);
+      setIsAutoPacing(false);
+    }
+  }, [initialDeity]);
 
   const filteredDeities = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -74,16 +132,112 @@ export function AshtothramModal({
     );
   }, [selectedDeity, searchQuery]);
 
+  const bookmarkedNamaRef = useRef<number | null>(bookmarkedNama);
+  useEffect(() => {
+    bookmarkedNamaRef.current = bookmarkedNama;
+  }, [bookmarkedNama]);
+
+  const onBookmarkChangeRef = useRef(onBookmarkChange);
+  useEffect(() => {
+    onBookmarkChangeRef.current = onBookmarkChange;
+  }, [onBookmarkChange]);
+
+  // Keep screen awake during hands-free Ashtottaram chanting
+  useEffect(() => {
+    if (!isAutoPacing || !selectedDeity) {
+      void deactivateKeepAwake('smarana-ashtothram-auto').catch(() => {});
+      return undefined;
+    }
+    void activateKeepAwakeAsync('smarana-ashtothram-auto').catch(() => {});
+    return () => {
+      void deactivateKeepAwake('smarana-ashtothram-auto').catch(() => {});
+    };
+  }, [isAutoPacing, selectedDeity]);
+
+  // Advance active Nama automatically at user-selected pace
+  useEffect(() => {
+    if (!isAutoPacing || !selectedDeity || filteredNames.length === 0) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      const currentNum = bookmarkedNamaRef.current;
+      const currentIndex =
+        currentNum === null
+          ? -1
+          : filteredNames.findIndex((item) => item.num === currentNum);
+      const nextIndex = currentIndex + 1;
+
+      if (nextIndex >= filteredNames.length) {
+        setIsAutoPacing(false);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        return;
+      }
+
+      const nextNama = filteredNames[nextIndex];
+      setBookmarkedNama(nextNama.num);
+      onBookmarkChangeRef.current?.(nextNama.num);
+      flatListRef.current?.scrollToIndex({
+        index: nextIndex,
+        animated: true,
+        viewPosition: 0.35,
+      });
+    }, autoPaceSeconds * 1000);
+
+    return () => clearInterval(timer);
+  }, [isAutoPacing, selectedDeity, filteredNames, autoPaceSeconds]);
+
+  const handleToggleAutoPace = () => {
+    if (filteredNames.length === 0) return;
+    if (!isAutoPacing) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      const lastNum = filteredNames[filteredNames.length - 1]?.num;
+      if (bookmarkedNamaRef.current === null || bookmarkedNamaRef.current === lastNum) {
+        const firstNum = filteredNames[0].num;
+        setBookmarkedNama(firstNum);
+        onBookmarkChangeRef.current?.(firstNum);
+        flatListRef.current?.scrollToIndex({
+          index: 0,
+          animated: true,
+          viewPosition: 0.2,
+        });
+      }
+      setIsAutoPacing(true);
+    } else {
+      Haptics.selectionAsync().catch(() => {});
+      setIsAutoPacing(false);
+    }
+  };
+
+  const handleCycleAutoPaceSpeed = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setAutoPaceSeconds((prev) => (prev === 2 ? 3 : prev === 3 ? 4 : 2));
+  };
+
   const handleStartArchana = (deity: MantraEntry) => {
+    setIsAutoPacing(false);
     onSelectAshtothram(deity);
     onClose();
   };
 
   const handleBackToCatalog = () => {
+    setIsAutoPacing(false);
+    if (poojaResumeMode && onResumePooja) {
+      onResumePooja(selectedDeity?.id);
+      return;
+    }
     setSelectedDeity(null);
     setSearchQuery('');
     setIsSearchOpen(false);
     setBookmarkedNama(null);
+  };
+
+  const handleReaderClose = () => {
+    setIsAutoPacing(false);
+    if (poojaResumeMode && onResumePooja) {
+      onResumePooja(selectedDeity?.id);
+      return;
+    }
+    onClose();
   };
 
   const fontSizeConfig = {
@@ -94,12 +248,6 @@ export function AshtothramModal({
   }[textSize];
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
       <KeyboardAvoidingView
         style={[
           styles.container,
@@ -229,7 +377,9 @@ export function AshtothramModal({
                 onPress={handleBackToCatalog}
                 hitSlop={12}
                 accessibilityRole="button"
-                accessibilityLabel={t.ashtothram.allDeities}
+                accessibilityLabel={
+                  poojaResumeMode ? t.nityaPooja.resumePooja : t.ashtothram.allDeities
+                }
               >
                 <Text style={styles.readerBackArrow}>←</Text>
               </Pressable>
@@ -277,18 +427,38 @@ export function AshtothramModal({
                   <Text style={styles.readerActionText}>🔍</Text>
                 </Pressable>
 
-                {/* Close Modal Button */}
+                {/* Close Modal Button (Resumes Pooja when opened from Nitya Pooja) */}
                 <Pressable
                   style={styles.readerCloseBtn}
-                  onPress={onClose}
+                  onPress={handleReaderClose}
                   hitSlop={10}
                   accessibilityRole="button"
-                  accessibilityLabel={t.common.cancel}
+                  accessibilityLabel={
+                    poojaResumeMode ? t.nityaPooja.resumePooja : t.common.cancel
+                  }
                 >
                   <Text style={styles.readerCloseText}>✕</Text>
                 </Pressable>
               </View>
             </View>
+
+            {poojaResumeMode ? (
+              <View style={styles.poojaContextStrip}>
+                <Text style={styles.poojaContextText} numberOfLines={1}>
+                  🪷 {t.nityaPooja.resumePoojaBanner}
+                  {poojaStepLabel ? ` · ${poojaStepLabel}` : ''}
+                </Text>
+                <Pressable
+                  onPress={() => onResumePooja?.(selectedDeity.id)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.poojaContextAction}>
+                    ← {t.nityaPooja.resumePooja}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             {/* Collapsible Search Input Bar */}
             {isSearchOpen ? (
@@ -314,19 +484,56 @@ export function AshtothramModal({
               </View>
             ) : null}
 
-
-
-            {/* Tap-to-Bookmark Hint */}
+            {/* Tap-to-Bookmark Hint & Hands-Free Auto-Pace Controls */}
             <View style={styles.bookmarkHintRow}>
-              <Text style={styles.bookmarkHintText}>
+              <Text style={styles.bookmarkHintText} numberOfLines={1}>
                 {bookmarkedNama
-                  ? `${t.ashtothram.currentNama} ${bookmarkedNama} / 108`
+                  ? `${t.ashtothram.currentNama} ${bookmarkedNama} / ${selectedDeity.names?.length ?? 108}`
                   : t.ashtothram.tapToHighlight}
               </Text>
+
+              <View style={styles.autoPaceControls}>
+                <Pressable
+                  style={styles.autoPaceSpeedPill}
+                  onPress={handleCycleAutoPaceSpeed}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Pace ${autoPaceSeconds} seconds`}
+                >
+                  <Text style={styles.autoPaceSpeedText}>{autoPaceSeconds}s</Text>
+                </Pressable>
+
+                <Pressable
+                  style={[
+                    styles.autoPaceToggleBtn,
+                    isAutoPacing && styles.autoPaceToggleBtnActive,
+                  ]}
+                  onPress={handleToggleAutoPace}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isAutoPacing
+                      ? t.ashtothram.autoPacePause
+                      : t.ashtothram.autoPaceStart
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.autoPaceToggleText,
+                      isAutoPacing && styles.autoPaceToggleTextActive,
+                    ]}
+                  >
+                    {isAutoPacing
+                      ? `❚❚ ${t.ashtothram.autoPacePause}`
+                      : `▶ ${t.ashtothram.autoPaceStart}`}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
 
             {/* 108 Names List: Sacred Book Layout (No Clutter, Open Spacing) */}
             <FlatList
+              ref={flatListRef}
               data={filteredNames}
               keyExtractor={(item) => String(item.num)}
               contentContainerStyle={styles.namesListContent}
@@ -334,6 +541,12 @@ export function AshtothramModal({
               initialNumToRender={20}
               maxToRenderPerBatch={30}
               windowSize={11}
+              onScrollToIndexFailed={(info) => {
+                flatListRef.current?.scrollToOffset({
+                  offset: info.averageItemLength * info.index,
+                  animated: true,
+                });
+              }}
               renderItem={({ item }: { item: AshtothramName }) => {
                 const isTelugu = language === 'te';
                 const primaryText = isTelugu ? item.telugu : item.english || item.sanskrit;
@@ -348,11 +561,12 @@ export function AshtothramModal({
                       isBookmarked && styles.namaRowBookmarked,
                       pressed && styles.namaRowPressed,
                     ]}
-                    onPress={() =>
-                      setBookmarkedNama((prev) =>
-                        prev === item.num ? null : item.num
-                      )
-                    }
+                    onPress={() => {
+                      setIsAutoPacing(false);
+                      const next = bookmarkedNama === item.num ? null : item.num;
+                      setBookmarkedNama(next);
+                      onBookmarkChange?.(next);
+                    }}
                   >
                     <View style={styles.namaNumColumn}>
                       <Text
@@ -407,27 +621,61 @@ export function AshtothramModal({
               }}
             />
 
-            {/* Floating "Start Archana" Bottom Bar */}
-            <View style={styles.floatingBarContainer}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.floatingStartButton,
-                  pressed && styles.floatingStartButtonPressed,
-                ]}
-                onPress={() => handleStartArchana(selectedDeity)}
-                accessibilityRole="button"
-                accessibilityLabel={t.ashtothram.startArchana}
-              >
-                <TabIcon name="Ashtothram" color={colors.background} size={16} />
-                <Text style={styles.floatingStartButtonText}>
-                  {t.ashtothram.startArchana}
-                </Text>
-              </Pressable>
-            </View>
+            {/* Floating Bottom Action Bar */}
+            {poojaResumeMode ? (
+              <View style={styles.floatingBarRow}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.floatingResumeButton,
+                    pressed && styles.floatingStartButtonPressed,
+                  ]}
+                  onPress={() => onResumePooja?.(selectedDeity.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.nityaPooja.resumePooja}
+                >
+                  <Text
+                    style={styles.floatingResumeButtonText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    ← 🪷 {t.nityaPooja.resumePooja}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.floatingCounterChip,
+                    pressed && styles.floatingStartButtonPressed,
+                  ]}
+                  onPress={() => handleStartArchana(selectedDeity)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.ashtothram.startArchana}
+                >
+                  <TabIcon name="Ashtothram" color={colors.goldSoft} size={15} />
+                  <Text style={styles.floatingCounterChipText}>108</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.floatingBarContainer}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.floatingStartButton,
+                    pressed && styles.floatingStartButtonPressed,
+                  ]}
+                  onPress={() => handleStartArchana(selectedDeity)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.ashtothram.startArchana}
+                >
+                  <TabIcon name="Ashtothram" color={colors.background} size={16} />
+                  <Text style={styles.floatingStartButtonText}>
+                    {t.ashtothram.startArchana}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
           </View>
         )}
       </KeyboardAvoidingView>
-    </Modal>
   );
 }
 
@@ -735,15 +983,57 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Bookmark Hint Row */
+  /* Bookmark Hint Row & Auto-Pace Controls */
   bookmarkHintRow: {
-    paddingHorizontal: 18,
-    paddingVertical: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    gap: 8,
   },
   bookmarkHintText: {
+    flex: 1,
     color: colors.textMuted,
     fontSize: 11,
     fontStyle: 'italic',
+  },
+  autoPaceControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  autoPaceSpeedPill: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  autoPaceSpeedText: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  autoPaceToggleBtn: {
+    backgroundColor: colors.surface,
+    borderColor: colors.gold,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  autoPaceToggleBtnActive: {
+    backgroundColor: colors.gold,
+  },
+  autoPaceToggleText: {
+    color: colors.goldSoft,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  autoPaceToggleTextActive: {
+    color: colors.background,
   },
 
   /* Names List Content - Sacred Stotram Open Layout */
@@ -843,5 +1133,81 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.3,
+  },
+
+  /* Nitya Pooja Resume Context Strip & Dual Floating Action Bar */
+  poojaContextStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(212, 175, 55, 0.28)',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  poojaContextText: {
+    flex: 1,
+    color: colors.goldSoft,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  poojaContextAction: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  floatingBarRow: {
+    position: 'absolute',
+    bottom: 12,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  floatingResumeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.gold,
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  floatingResumeButtonText: {
+    color: colors.background,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  floatingCounterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.gold,
+    borderRadius: 24,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  floatingCounterChipText: {
+    color: colors.goldSoft,
+    fontSize: 13,
+    fontWeight: '800',
   },
 });

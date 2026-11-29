@@ -162,6 +162,11 @@ function InnerNavigator() {
       <NityaPoojaModal
         visible={isNityaPoojaOpen}
         onClose={closeNityaPooja}
+        onOpenArchana={(ashtothram) => {
+          closeNityaPooja();
+          startJapaWithAshtothram(ashtothram);
+          navigationRef.navigate('Japa');
+        }}
       />
 
       {/* Global Panchangam Modal */}

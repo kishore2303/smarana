@@ -3,6 +3,7 @@ import { BUILT_IN_MANTRAS } from '../data/mantras';
 import { ALL_ASHTOTHRAMS } from '../data/ashtothrams';
 import {
   DEFAULT_APP_SETTINGS,
+  DEFAULT_SANKALPAM_PROFILE,
   type AppLanguage,
   type AppSettings,
   type BackTapSensitivity,
@@ -15,7 +16,9 @@ import {
   type PracticeMode,
   type PracticeSession,
   type PracticeStats,
+  type SankalpamProfile,
   type SavedPreset,
+  type TraditionType,
 } from '../types/practice';
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
@@ -372,6 +375,47 @@ export function saveAppSettings(settings: AppSettings): void {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     [String(settings.dailyPanchangamReminder)]
   );
+}
+
+export function getSankalpamProfile(): SankalpamProfile {
+  const db = getDb();
+  const rows = db.getAllSync<{ key: string; value: string }>(
+    `SELECT key, value FROM app_settings WHERE key LIKE 'sankalpam%'`
+  );
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const rawTradition = map.get('sankalpamTradition');
+  const tradition: TraditionType =
+    rawTradition === 'vaishnava' || rawTradition === 'smartha'
+      ? rawTradition
+      : DEFAULT_SANKALPAM_PROFILE.tradition;
+  const rawIncludeFamily = map.get('sankalpamIncludeFamily');
+
+  return {
+    tradition,
+    gotra: map.get('sankalpamGotra') ?? DEFAULT_SANKALPAM_PROFILE.gotra,
+    name: map.get('sankalpamName') ?? DEFAULT_SANKALPAM_PROFILE.name,
+    includeFamily:
+      rawIncludeFamily === undefined
+        ? DEFAULT_SANKALPAM_PROFILE.includeFamily
+        : rawIncludeFamily === 'true',
+  };
+}
+
+export function saveSankalpamProfile(profile: SankalpamProfile): void {
+  const db = getDb();
+  const entries: Array<[string, string]> = [
+    ['sankalpamTradition', profile.tradition],
+    ['sankalpamGotra', profile.gotra],
+    ['sankalpamName', profile.name],
+    ['sankalpamIncludeFamily', String(profile.includeFamily)],
+  ];
+  for (const [key, value] of entries) {
+    db.runSync(
+      `INSERT INTO app_settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [key, value]
+    );
+  }
 }
 
 export function getSavedPresets(mode: PracticeMode): SavedPreset[] {

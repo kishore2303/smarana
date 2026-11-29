@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Linking,
   Modal,
@@ -16,6 +16,7 @@ import { FontSizeControl, ReadingFontSize } from './FontSizeControl';
 import { PanchangaDatePickerModal } from './PanchangaDatePickerModal';
 import { TabIcon } from './TabIcon';
 import { TopLanguageToggle } from './TopLanguageToggle';
+import { getSankalpamProfile, saveSankalpamProfile } from '../db/database';
 import {
   generateSankalpa,
   getPanchanga,
@@ -48,7 +49,7 @@ export function PanchangamModal({ visible, onClose }: PanchangamModalProps) {
   // Active top-level tab: 'panchangam' | 'sankalpam'
   const [activeTab, setActiveTab] = useState<'panchangam' | 'sankalpam'>('panchangam');
 
-  // Sankalpam configuration state
+  // Sankalpam configuration state (persisted in SQLite)
   const [sankalpaType, setSankalpaType] = useState<SankalpaType>('pooja');
   const [tradition, setTradition] = useState<TraditionType>('smartha');
   const [gotra, setGotra] = useState('');
@@ -57,6 +58,35 @@ export function PanchangamModal({ visible, onClose }: PanchangamModalProps) {
   const [showPersonalDetails, setShowPersonalDetails] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [readingFontSize, setReadingFontSize] = useState<ReadingFontSize>('large');
+  const hasLoadedProfileRef = useRef(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    try {
+      const saved = getSankalpamProfile();
+      setTradition(saved.tradition);
+      setGotra(saved.gotra);
+      setKartaName(saved.name);
+      setIncludeFamily(saved.includeFamily);
+      hasLoadedProfileRef.current = true;
+    } catch {
+      hasLoadedProfileRef.current = true;
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!hasLoadedProfileRef.current) return;
+    try {
+      saveSankalpamProfile({
+        tradition,
+        gotra,
+        name: kartaName,
+        includeFamily,
+      });
+    } catch {
+      // Ignore if DB unavailable
+    }
+  }, [tradition, gotra, kartaName, includeFamily]);
 
   const fontScale = {
     normal: { primary: 13, secondary: 11, line: 22, cardTitle: 14 },
@@ -749,8 +779,8 @@ export function PanchangamModal({ visible, onClose }: PanchangamModalProps) {
                   </Text>
                   <Text style={styles.personalDetailsSub} numberOfLines={1}>
                     {gotra || kartaName
-                      ? `${gotra ? `గోత్రం: ${gotra}  ` : ''}${
-                          kartaName ? `పేరు: ${kartaName}` : ''
+                      ? `${gotra ? `${isTelugu ? 'గోత్రం' : 'Gotram'}: ${gotra}  ` : ''}${
+                          kartaName ? `${isTelugu ? 'పేరు' : 'Name'}: ${kartaName}` : ''
                         }`
                       : t.panchangam.personalDetailsHint}
                   </Text>

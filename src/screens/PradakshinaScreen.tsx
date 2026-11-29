@@ -16,7 +16,10 @@ import { deletePreset, getSavedPresets, savePreset } from '../db/database';
 import { useCountdownSession } from '../engine/useCountdownSession';
 import { useLanguage } from '../i18n/LanguageContext';
 import { colors } from '../theme/colors';
-import type { SavedPreset } from '../types/practice';
+import {
+  PRADAKSHINA_SUGGESTED_TARGETS,
+  type SavedPreset,
+} from '../types/practice';
 
 export function PradakshinaScreen() {
   const { t } = useLanguage();
@@ -25,6 +28,13 @@ export function PradakshinaScreen() {
   const [shouldSavePreset, setShouldSavePreset] = useState(true);
   const [presets, setPresets] = useState<SavedPreset[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const quickLocations = [
+    t.pradakshina.quickLocations.sanctum,
+    t.pradakshina.quickLocations.tulasi,
+    t.pradakshina.quickLocations.navagraha,
+    t.pradakshina.quickLocations.home,
+  ];
 
   const { session, start, decrement, undo, pause, resume, reset, clear } =
     useCountdownSession('pradakshina');
@@ -39,26 +49,24 @@ export function PradakshinaScreen() {
 
   useFocusEffect(refreshPresets);
 
+  const parsedTarget = Number.parseInt(targetInput, 10);
+
   const handleStart = () => {
     const trimmedTemple = templeName.trim();
-    const parsedTarget = Number.parseInt(targetInput, 10);
 
-    if (!trimmedTemple) {
-      setErrorMessage(t.pradakshina.errorTemple);
-      return;
-    }
     if (!Number.isFinite(parsedTarget) || parsedTarget < 1) {
       setErrorMessage(t.pradakshina.errorTarget);
       return;
     }
 
-    if (shouldSavePreset) {
+    const sessionLabel = trimmedTemple || t.pradakshina.fallbackLabel;
+    if (shouldSavePreset && trimmedTemple) {
       savePreset('pradakshina', trimmedTemple, parsedTarget);
       refreshPresets();
     }
 
     setErrorMessage(null);
-    start(trimmedTemple, parsedTarget);
+    start(sessionLabel, parsedTarget);
   };
 
   if (session) {
@@ -132,6 +140,63 @@ export function PradakshinaScreen() {
             placeholderTextColor={colors.textMuted}
             returnKeyType="next"
           />
+          <View style={styles.quickChipsRow}>
+            {quickLocations.map((place) => {
+              const selected = templeName.trim() === place;
+              return (
+                <Pressable
+                  key={place}
+                  style={[
+                    styles.quickChip,
+                    selected && styles.quickChipSelected,
+                  ]}
+                  onPress={() => setTempleName(selected ? '' : place)}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[
+                      styles.quickChipText,
+                      selected && styles.quickChipTextSelected,
+                    ]}
+                  >
+                    {place}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>{t.pradakshina.suggestedLabel}</Text>
+          <View style={styles.targetsRow}>
+            {PRADAKSHINA_SUGGESTED_TARGETS.map((value) => {
+              const selected = parsedTarget === value;
+              return (
+                <Pressable
+                  key={value}
+                  style={[
+                    styles.targetChip,
+                    selected && styles.targetChipSelected,
+                  ]}
+                  onPress={() => {
+                    setTargetInput(String(value));
+                    setErrorMessage(null);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[
+                      styles.targetChipText,
+                      selected && styles.targetChipTextSelected,
+                    ]}
+                  >
+                    {value}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         <View style={styles.field}>
@@ -265,6 +330,60 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     color: colors.textPrimary,
     fontSize: 16,
+  },
+  quickChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  quickChip: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  quickChipSelected: {
+    backgroundColor: colors.earth,
+    borderColor: colors.gold,
+  },
+  quickChipText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  quickChipTextSelected: {
+    color: colors.goldSoft,
+    fontWeight: '700',
+  },
+  targetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  targetChip: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minWidth: 58,
+    alignItems: 'center',
+  },
+  targetChipSelected: {
+    backgroundColor: colors.earth,
+    borderColor: colors.gold,
+  },
+  targetChipText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  targetChipTextSelected: {
+    color: colors.goldSoft,
   },
   saveRow: {
     flexDirection: 'row',
