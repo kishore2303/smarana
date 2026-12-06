@@ -1,7 +1,7 @@
 # Privacy Policy for Smarana (స్మరణ)
 
 **Effective Date:** November 15, 2026  
-**Last Updated:** November 15, 2026  
+**Last Updated:** December 6, 2026  
 
 Smarana ("we", "our", or "the app") is a privacy-first, 100% offline devotional companion designed for daily spiritual practice (Sadhana), including Japa, Pradakshina, Nitya Pooja, Ashtottaram, and Telugu Panchangam.
 
@@ -36,7 +36,7 @@ Smarana requests only the minimal permissions required to facilitate authentic s
 * **Notifications**:
   * Used exclusively for optional, user-scheduled local reminders (such as the daily 6:00 AM Panchangam reminder or sadhana completion). All notifications are generated locally on your device without push servers.
 * **Foreground Service**:
-  * Used strictly during an active Pocket Japa or Pradakshina countdown session to detect back-of-phone taps while the device is in your pocket or when the screen is locked, ensuring seamless counting.
+  * Used strictly during an active Pocket Japa countdown session to detect back-of-phone double-taps while the device is in your pocket or when the screen is locked, ensuring seamless counting.
 
 ---
 

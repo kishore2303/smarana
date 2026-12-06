@@ -14,6 +14,7 @@ import { useBackTapCalibration } from '../engine/useBackTapCalibration';
 import { useLanguage } from '../i18n/LanguageContext';
 import { scheduleDailyPanchangamReminder } from '../utils/notifications';
 import { colors } from '../theme/colors';
+import appConfig from '../../app.json';
 import {
   DEFAULT_APP_SETTINGS,
   type AppLanguage,
@@ -46,6 +47,9 @@ export function SettingsScreen() {
   const handleLanguageChange = (nextLang: AppLanguage) => {
     setLanguage(nextLang);
     setSettings((prev) => ({ ...prev, language: nextLang }));
+    if (settings.dailyPanchangamReminder) {
+      void scheduleDailyPanchangamReminder(true, 6, 0, nextLang);
+    }
   };
 
   const sensitivityOptions: {
@@ -334,7 +338,9 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.brandFooter}>
-        <Text style={styles.brandFooterTitle}>SMARANA · v1.0.0</Text>
+        <Text style={styles.brandFooterTitle}>
+          SMARANA · v{appConfig.expo.version}
+        </Text>
         <Text style={styles.brandFooterSub}>Remember the Divine.</Text>
       </View>
     </ScrollView>

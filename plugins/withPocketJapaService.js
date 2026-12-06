@@ -746,7 +746,7 @@ function withPocketJapaManifest(config) {
             $: {
               'android:name': 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE',
               'android:value':
-                'Detects deliberate back-of-phone double-tap gestures during active Japa or Pradakshina sessions when the screen is locked.',
+                'Detects deliberate back-of-phone double-tap gestures during active Japa meditation sessions when the screen is locked.',
             },
           },
         ],

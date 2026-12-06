@@ -745,19 +745,21 @@ export function CountdownCounter({
         </Pressable>
 
         <View style={styles.topRightActions}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.backSetupButton,
-              isPocketModeActive && styles.pocketActiveButton,
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={handleTogglePocketMode}
-            accessibilityRole="button"
-          >
-            <Text style={styles.backSetupText}>
-              {isPocketModeActive ? t.counter.stopPocketMode : t.counter.pocketMode}
-            </Text>
-          </Pressable>
+          {session.mode === 'japa' ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.backSetupButton,
+                isPocketModeActive && styles.pocketActiveButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={handleTogglePocketMode}
+              accessibilityRole="button"
+            >
+              <Text style={styles.backSetupText}>
+                {isPocketModeActive ? t.counter.stopPocketMode : t.counter.pocketMode}
+              </Text>
+            </Pressable>
+          ) : null}
 
           <Pressable
             style={({ pressed }) => [

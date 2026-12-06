@@ -122,3 +122,34 @@ export async function scheduleDailyPanchangamReminder(
     return false;
   }
 }
+
+/**
+ * Ensures the daily 6:00 AM Panchangam reminder matches saved settings on launch
+ * without resetting an already-scheduled trigger.
+ */
+export async function syncDailyPanchangamReminderOnLaunch(
+  enabled: boolean,
+  language: AppLanguage = 'te'
+): Promise<void> {
+  try {
+    const hasPermission = await ensureNotificationPermissions();
+    if (!enabled) {
+      await Notifications.cancelScheduledNotificationAsync(
+        DAILY_PANCHANGA_NOTIFICATION_ID
+      ).catch(() => {});
+      return;
+    }
+    if (!hasPermission) {
+      return;
+    }
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const alreadyScheduled = scheduled.some(
+      (n) => n.identifier === DAILY_PANCHANGA_NOTIFICATION_ID
+    );
+    if (!alreadyScheduled) {
+      await scheduleDailyPanchangamReminder(true, 6, 0, language);
+    }
+  } catch {
+    // Never disrupt app launch if notification scheduling is unavailable
+  }
+}
